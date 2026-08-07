@@ -1,6 +1,6 @@
 -- =====================================================================
--- First Choice Roofing Services — Supabase schema + RLS
--- Run this in the Supabase SQL editor (or via `supabase db push`).
+-- First Choice Roofing Services — Neon Postgres Schema
+-- Run this in your Neon SQL Editor or via psql connection.
 -- =====================================================================
 
 -- Extensions ----------------------------------------------------------
@@ -16,14 +16,15 @@ end;
 $$;
 
 -- =====================================================================
--- profiles: maps to auth.users, carries the admin role
+-- profiles: admin user credentials and role
 -- =====================================================================
 create table if not exists public.profiles (
-  id          uuid primary key references auth.users(id) on delete cascade,
-  email       text,
-  full_name   text,
-  role        text not null default 'admin' check (role in ('admin')),
-  created_at  timestamptz not null default now()
+  id            uuid primary key default gen_random_uuid(),
+  email         text not null unique,
+  password_hash text not null,
+  full_name     text,
+  role          text not null default 'admin' check (role in ('admin')),
+  created_at    timestamptz not null default now()
 );
 
 -- =====================================================================
@@ -53,6 +54,7 @@ create table if not exists public.site_settings (
   linkedin_url        text default '',
   default_meta_title  text default 'First Choice Roofing Services — Aluminium Roofing Sheets in Lagos, Nigeria',
   default_meta_description text default 'First Choice Roofing Services is Lagos, Nigeria''s leading supplier of premium aluminium roofing sheets. Quality, durability and expert installation.',
+  copyright_text      text default '',
   updated_at          timestamptz not null default now()
 );
 
@@ -149,12 +151,12 @@ create table if not exists public.article_categories (
 -- =====================================================================
 create table if not exists public.about_content (
   id          int primary key default 1 check (id = 1),
-  headline    text not null default 'About First Choice Roofing Services',
-  subheading  text default 'Trusted aluminium roofing sheet supplier in Lagos, Nigeria.',
-  body_html   text default '<p>First Choice Roofing Services is a leading supplier of premium aluminium roofing sheets in Lagos, Nigeria.</p>',
+  headline    text not null default 'About {business_name}',
+  subheading  text default 'Lagos, Nigeria''s Premier Supplier & Installer of Premium Long-Span, Stone-Coated, and Custom Aluminium Roofing Sheets',
+  body_html   text default '<p>Welcome to <strong>{business_name}</strong>, your premier partner for high-grade aluminium roofing solutions in Lagos and across Nigeria. Built on uncompromised structural integrity and modern architectural aesthetics, <strong>{business_name}</strong> supplies and installs top-quality aluminium roofing sheets engineered for tropical weather resilience.</p><h3>Our Core Products &amp; Capabilities</h3><p>At <strong>{business_name}</strong>, we provide a complete spectrum of roofing sheet designs tailored for residential homes, commercial complexes, and industrial developments:</p><ul><li><strong>Long-Span Aluminium Sheets:</strong> Precision-milled, rust-proof, and lightweight sheets ideal for modern homes and commercial buildings.</li><li><strong>Step-Tiles &amp; Metcoppo Profiles:</strong> Architecturally sophisticated roofing sheets that blend classic tile aesthetics with heavy-duty aluminium durability.</li><li><strong>Stone-Coated Roof Tiles:</strong> Premium stone-chip coated roofing tiles offering superior acoustic insulation and heat resistance.</li><li><strong>Custom Accessories &amp; Flashing:</strong> Matching gutters, ridge caps, fascia boards, and specialized flashing components engineered for zero-leakage protection.</li></ul><h3>Why Work With {business_name}?</h3><p>Selecting the right roof is a vital structural investment. Here is why property developers, site engineers, and homeowners across Lagos rely on <strong>{business_name}</strong>:</p><ul><li><strong>Certified Gauge Integrity:</strong> We guarantee true gauge thickness (0.45mm, 0.55mm, 0.70mm+) without compromises, ensuring maximum wind and corrosion resistance.</li><li><strong>Factory-Direct Rates:</strong> Direct partnerships with top aluminium coil manufacturers allow <strong>{business_name}</strong> to offer factory-direct pricing with no middleman markup.</li><li><strong>Turnkey Professional Installation:</strong> Certified roofing installers ensure precise structural alignment, watertight sealing, and long-lasting durability.</li><li><strong>Nationwide Logistics:</strong> Headquartered in Lagos, <strong>{business_name}</strong> delivers materials directly to project sites throughout Nigeria.</li></ul><h3>Our Quality Commitment</h3><p>Whether you are building your personal residence, renovating a commercial property, or managing a large housing development, <strong>{business_name}</strong> is committed to delivering roofing solutions that combine strength, beauty, and lasting value.</p>',
   image_url   text,
   image_public_id text,
-  stats       jsonb not null default '[]'::jsonb,
+  stats       jsonb not null default '[{"label": "Industry Experience", "value": "15+ Years"}, {"label": "Projects Delivered", "value": "2,500+"}, {"label": "Leak-Free Guarantee", "value": "100%"}, {"label": "States Covered", "value": "36"}]'::jsonb,
   team        jsonb not null default '[]'::jsonb,
   updated_at  timestamptz not null default now()
 );
@@ -169,50 +171,3 @@ create trigger trg_about_updated before update on public.about_content
 insert into public.site_settings (id) values (1) on conflict (id) do nothing;
 insert into public.hero_settings (id) values (1) on conflict (id) do nothing;
 insert into public.about_content (id) values (1) on conflict (id) do nothing;
-
--- =====================================================================
--- Row Level Security
---   * public (anon) may SELECT published / public content
---   * all writes go through the backend service-role key (bypasses RLS)
--- =====================================================================
-alter table public.profiles          enable row level security;
-alter table public.site_settings     enable row level security;
-alter table public.hero_settings     enable row level security;
-alter table public.carousel_images   enable row level security;
-alter table public.categories        enable row level security;
-alter table public.articles          enable row level security;
-alter table public.article_categories enable row level security;
-alter table public.about_content     enable row level security;
-
--- Public read policies
-drop policy if exists "public read site_settings" on public.site_settings;
-create policy "public read site_settings" on public.site_settings for select using (true);
-
-drop policy if exists "public read hero" on public.hero_settings;
-create policy "public read hero" on public.hero_settings for select using (true);
-
-drop policy if exists "public read about" on public.about_content;
-create policy "public read about" on public.about_content for select using (true);
-
-drop policy if exists "public read active carousel" on public.carousel_images;
-create policy "public read active carousel" on public.carousel_images for select using (active = true);
-
-drop policy if exists "public read categories" on public.categories;
-create policy "public read categories" on public.categories for select using (true);
-
-drop policy if exists "public read published articles" on public.articles;
-create policy "public read published articles" on public.articles for select using (status = 'published');
-
-drop policy if exists "public read article_categories" on public.article_categories;
-create policy "public read article_categories" on public.article_categories for select using (true);
-
--- profiles: a user may read their own profile (admin checks happen server-side)
-drop policy if exists "read own profile" on public.profiles;
-create policy "read own profile" on public.profiles for select using (auth.uid() = id);
-
--- =====================================================================
--- After creating your first admin user in Supabase Auth, run:
---   insert into public.profiles (id, email, role)
---   values ('<auth-user-uuid>', '<email>', 'admin')
---   on conflict (id) do update set role = 'admin';
--- =====================================================================
