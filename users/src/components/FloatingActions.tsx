@@ -53,14 +53,14 @@ export default function FloatingActions({
   // Close on outside click / Escape.
   useEffect(() => {
     if (!open) return;
-    const onClick = (e: MouseEvent) => {
+    const onPointerDown = (e: PointerEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('mousedown', onClick);
+    document.addEventListener('pointerdown', onPointerDown);
     document.addEventListener('keydown', onKey);
     return () => {
-      document.removeEventListener('mousedown', onClick);
+      document.removeEventListener('pointerdown', onPointerDown);
       document.removeEventListener('keydown', onKey);
     };
   }, [open]);
@@ -88,7 +88,7 @@ export default function FloatingActions({
         <>
           {/* Popup card */}
           <div
-            className={`w-[20rem] max-w-[calc(100vw-2.5rem)] overflow-hidden border border-black/5 bg-white shadow-card transition-all duration-200 ${
+            className={`w-[20rem] max-h-[calc(100dvh-7rem)] max-w-[calc(100vw-2.5rem)] overflow-y-auto border border-black/5 bg-white shadow-card transition-all duration-200 ${
               open ? 'pointer-events-auto translate-y-0 opacity-100' : 'pointer-events-none translate-y-3 opacity-0'
             }`}
             role="dialog"
